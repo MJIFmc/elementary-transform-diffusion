@@ -1,0 +1,18 @@
+{
+  "name": "digits10",
+  "n_gen": 500,
+  "n_train": 1700,
+  "classes": 10,
+  "ink_mean": 0.12436224489795918,
+  "gen_density": 0.12572449445724487,
+  "real_density": 0.12689976394176483,
+  "gen_pair_hamming": 0.11775094267576727,
+  "gen_pair_hamming_std": 0.03183371198048761,
+  "gen_class_entropy": 2.1201267148762026,
+  "gen_class_entropy_norm": 0.9207593332064037,
+  "distinct_nn_classes": 10,
+  "gen_nn_hamming": 0.01953061224489796,
+  "test_nn_hamming": 0.0009991496598639453,
+  "memorization_ratio": 0.05115813043530296,
+  "gen_rank_mean": 11.016
+}

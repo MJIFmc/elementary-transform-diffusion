@@ -71,6 +71,28 @@ BSDS500 (300 images) and DIV2K valid (80 images). Seeds are fixed.
 Scale-up (50 k images × 24 k steps) gave **no measurable gain** (all deltas ≤ 0.02):
 the bottleneck is the model/parameterisation, not the data or the step budget.
 
+### 3.1b Controlled glyph sets (font-rendered text, 28×28 binary)
+
+To rule out "too many image categories" as the explanation for MNIST's behaviour, we rendered
+controlled binary glyphs from an open-source font (HarmonyOS Sans SC Medium), with ink density
+(1-pixel fraction) as a quantifiable complexity proxy. Five sets, same S5-A process, 8 000 steps:
+
+| Set | Classes | Ink | Real density | Gen density | Entropy / ln K | Diversity | Memo ratio | Rank |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| digits10 | 10 | 0.12 | 0.127 | 0.126 | 0.921 | 0.118 | 0.051 | 11.0 |
+| letters52 | 52 | 0.14 | 0.141 | 0.148 | 0.918 | 0.172 | 0.172 | 12.5 |
+| cjk100_simple | 100 | 0.12 | 0.127 | 0.134 | 0.869 | 0.165 | 0.259 | 14.6 |
+| cjk100 | 100 | 0.20 | 0.195 | 0.198 | 0.900 | 0.182 | 0.373 | 16.8 |
+| cjk100_complex | 100 | 0.24 | 0.230 | 0.237 | 0.911 | 0.175 | 0.391 | 16.7 |
+
+* Class count is **not** the limiting factor: 10 vs 100 classes gives essentially the same entropy
+  (0.921 vs 0.900) with matching density.
+* Generation survives the full complexity range (ink 0.12 → 0.24): entropy 0.87–0.92, density error ≤ 0.01.
+* Higher complexity shifts the balance toward memorisation (memo ratio 0.05 → 0.39): with more strokes
+  there are fewer novel valid combinations, so samples sit closer to training instances.
+* MNIST (entropy 0.867, diversity 0.155) is in the same regime as the controlled digits — its
+  behaviour is not an artefact of handwriting variety.
+
 ### 3.2 Grayscale images
 
 | Data | Output head | Result | Entropy / ln 10 | Effective rank |
@@ -101,6 +123,8 @@ conditional entropy**: binary data is sharply predictable (1 bit), grayscale is 
 | ![row absorb](docs/figures/fig_row_absorb.png) | ![summary](docs/figures/summary_rowABC.png) |
 | Zero-multiplication: rank decreases, low-rank rate as a metric | S5-A/B/C on binary MNIST |
 | ![cifar](docs/figures/summary_cifar_grayA256.png) | ![div2k](docs/figures/summary_div2k_grayA.png) |
+| ![glyph digits](docs/figures/summary_glyph_digits10.png) | ![glyph cjk](docs/figures/summary_glyph_cjk100_complex.png) |
+| Controlled glyphs: digits10 | Controlled glyphs: complex CJK (ink 0.24) |
 | CIFAR grayscale, 256-class head: noise collapse | DIV2K: generated samples are near-copies of a few training images |
 
 ## 5. Repository layout
@@ -150,6 +174,7 @@ expects the standard archives (see `src/mnist/data.py`, `src/mnist/data_cifar.py
   conditioning (ρ ≈ 0.91), scale-up study.
 * Grayscale: continuous-mean and 256-class heads on MNIST and CIFAR; both fail.
 * Natural images: DIV2K/BSDS memorization analysis; full-rank statistics.
+* Controlled glyph experiments: font-rendered binary text across class counts and stroke complexity.
 
 **Open**
 
@@ -223,6 +248,11 @@ should be read as single-machine, single-seed results.
    CIFAR 5 万张 → 坍缩到全局均值。
 5. **扩规模无收益**：二值方案 5 万数据 × 2.4 万步相对 1.2 万 × 1.2 万，所有指标变化 ≤0.02，
    说明瓶颈在骨干与行粒度条件均值参数化，不在数据量/步数。
+
+**受控字形实验（排除"种类多"的混淆）**：用 HarmonyOS Sans SC 渲染五组二值字形（数字 10 类 / 拉丁 52 类 /
+CJK 100 类 × 简单/中/复杂墨量），同 S5-A 流程各 8 000 步。结论：10 类 vs 100 类熵几乎相同（0.921 vs 0.900），
+密度吻合（误差 ≤0.01），复杂度从墨量 0.12 到 0.24 全部可生成（熵 0.87–0.92）；复杂度主要改变"记忆倾向"
+（记忆比 0.05→0.39）。说明"图像种类数"不是限制因素，二值字形上方案稳定有效。
 
 **分界线不是"二值 vs 灰度"，而是行粒度条件分布的熵与尖锐度**：二值每像素 1 bit、每行模式少，
 条件模型能给出尖锐预测；灰度 8 bit 条件熵高，均值头坍缩到均值、类别头坍缩到均匀（噪声）。

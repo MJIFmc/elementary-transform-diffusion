@@ -1,0 +1,18 @@
+{
+  "name": "cjk100_simple",
+  "n_gen": 500,
+  "n_train": 1700,
+  "classes": 100,
+  "ink_mean": 0.12167091836734692,
+  "gen_density": 0.13394898176193237,
+  "real_density": 0.12693427503108978,
+  "gen_pair_hamming": 0.16484168842946464,
+  "gen_pair_hamming_std": 0.02165076447041181,
+  "gen_class_entropy": 4.000609298785486,
+  "gen_class_entropy_norm": 0.8687212713566871,
+  "distinct_nn_classes": 83,
+  "gen_nn_hamming": 0.052191326530612245,
+  "test_nn_hamming": 0.013528911564625847,
+  "memorization_ratio": 0.2592176172696626,
+  "gen_rank_mean": 14.63
+}

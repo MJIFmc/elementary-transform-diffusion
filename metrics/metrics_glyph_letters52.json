@@ -1,0 +1,18 @@
+{
+  "name": "letters52",
+  "n_gen": 500,
+  "n_train": 1768,
+  "classes": 52,
+  "ink_mean": 0.13915325745682888,
+  "gen_density": 0.14839540421962738,
+  "real_density": 0.14145393669605255,
+  "gen_pair_hamming": 0.17158659320727956,
+  "gen_pair_hamming_std": 0.03388664572413595,
+  "gen_class_entropy": 3.6270541505599794,
+  "gen_class_entropy_norm": 0.917952525556222,
+  "distinct_nn_classes": 50,
+  "gen_nn_hamming": 0.03764795918367347,
+  "test_nn_hamming": 0.006463402668759811,
+  "memorization_ratio": 0.1716800229607858,
+  "gen_rank_mean": 12.466
+}
