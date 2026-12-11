@@ -1,0 +1,195 @@
+# Elementary Transformations as Diffusion? — Notes and Experiments
+
+Can the *elementary matrix transformations* of linear algebra be used as the forward
+("noising") process of a diffusion-like generative model for images? This repository
+contains the theory notes and the experiments we ran to answer that question, from a
+first-principles analysis to binary/grayscale image generation on MNIST, CIFAR-10,
+BSDS500 and DIV2K.
+
+**Short answer:** invertible elementary transformations do *not* work (they preserve
+the very invariants — rank, row space, spectrum — that a diffusion prior must destroy).
+Allowing **multiplication by zero** (a non-invertible elementary operation) repairs the
+scheme: the zero matrix becomes a unique absorbing state shared by all images, and the
+resulting *row-absorption diffusion* works on binary MNIST. On grayscale and natural
+images it fails in two characteristic ways — mean-image collapse or noise collapse —
+and at small sample sizes it degenerates into memorizing a few training images.
+
+## 1. Research question
+
+A grayscale image is a matrix $A \in \mathbb{R}^{m\times n}$. Linear algebra says every
+matrix can be carried to a standard form by elementary (row/column) operations, and
+every standard form can be carried back. This looks like a diffusion model: a canonical
+endpoint (like the all-mask state of a discrete diffusion) plus a step-by-step inverse.
+We tested this analogy rigorously, and then the repaired version (zero multiplication).
+
+## 2. Theory in one page
+
+| Setting | Forward process | Endpoint / prior | Verdict |
+|---|---|---|---|
+| Invertible row ops $A \mapsto PA$ | rank and row space preserved | orbit of $A$ (data-dependent) | ✗ no data-independent prior; reverse is a bijection |
+| Invertible row+col ops | rank preserved | $[I_r\,0;0\,0]$, $r$ = rank | ✗ 29 possible endpoints; prior leaks $H(\text{rank})$ bits |
+| **Zero multiplication allowed** | rank decreases monotonically | **zero matrix (unique absorbing state)** | ✓ valid absorbing diffusion |
+| Standard (Gaussian) diffusion | $x_t=\sqrt{\bar\alpha_t}x_0+\sqrt{1-\bar\alpha_t}\varepsilon$ | $\mathcal N(0,I)$ | ✓ baseline |
+
+Key facts verified numerically (64×64 binary image, rank 23):
+
+* Invertible row ops / orthogonal row ops: rank and row-space projector are invariant to
+  machine precision ($\le 2\times10^{-15}$) after 5 000 steps; reconstruction from the
+  recorded transformation is exact ($10^{-6}$).
+* Blind linear recovery $R^2$ from the transformed image collapses within tens of steps;
+  a deterministic elimination direction is *worse* than a random one (0.015 vs 0.363 at
+  25 % of the operation budget).
+* With zero multiplication, rank decreases monotonically to 0 and the zero matrix is the
+  single absorbing state — this is what makes generation possible.
+
+## 3. Experiments and results
+
+All experiments use the same small UNet (1.94 M parameters, 3 levels, no attention),
+AdamW 3e-4, EMA 0.999, bf16, one RTX 5070 Laptop GPU (8 GB). Training sets are balanced
+subsets of MNIST (12 k or 50 k), the full CIFAR-10 training set (grayscale, 32×32),
+BSDS500 (300 images) and DIV2K valid (80 images). Seeds are fixed.
+
+### 3.1 Binary MNIST (28×28, 1 000 generated samples per scheme)
+
+| Scheme | Forward process | Class entropy / ln 10 | Diversity (Hamming) | Verdict |
+|---|---|---:|---:|---|
+| S1 Gaussian DDPM | additive noise | 0.995 | 0.161 | ✓ digits |
+| S2 mask diffusion | per-pixel absorbing | 0.971 | 0.173 | ✓ digits |
+| S3a invertible elementary | random shears, s=1.0 | 0.298 | 0.055 | ✗ collapse |
+| S3b invertible elementary | random shears, s=0.05 | 0.000 | 0.023 | ✗ single mean image |
+| **S5-A row absorption** | zero rows, random order | **0.867** | **0.155** | ✓ digits |
+| **S5-B** | diagonal canvas $[I_r\,0;0\,0]$, rank-conditioned | **0.904** | **0.153** | ✓ + rank control ρ=0.909 |
+| **S5-C** | ladder + fixed order | **0.897** | **0.151** | ✓ + rank control ρ=0.917 |
+
+Scale-up (50 k images × 24 k steps) gave **no measurable gain** (all deltas ≤ 0.02):
+the bottleneck is the model/parameterisation, not the data or the step budget.
+
+### 3.2 Grayscale images
+
+| Data | Output head | Result | Entropy / ln 10 | Effective rank |
+|---|---|---|---:|---:|
+| MNIST gray 28×28 | continuous mean | ✗ stripes | 0.581 | 5.5 |
+| MNIST gray 28×28 | 256-class categorical | ✗ noise / too bright | 0.340 | 15.4 |
+| CIFAR-10 gray 32×32 | continuous mean | ✗ mean image | 0.150 | 1.29 |
+| CIFAR-10 gray 32×32 | 256-class categorical | ✗ pure noise | 0.597 | 18.4 |
+
+Natural images are numerically full-rank (CIFAR gray: 31.93 / 32; MNIST: 15.01 / 28),
+so rank is *not* the dividing line. The failure tracks the **per-pixel/per-row
+conditional entropy**: binary data is sharply predictable (1 bit), grayscale is not.
+
+### 3.3 Small-sample behaviour: collapse onto memorized images
+
+| Training set | Behaviour | Evidence |
+|---|---|---|
+| DIV2K, 80 landscapes | collapses onto ~3 memorized images | nearest neighbours fall on 13/80 images; top-3 cover 86 %; MSE to nearest 0.0034 |
+| BSDS500, 300 images | collapses onto ~1 image | effective rank 1.73, diversity 0.0019 |
+| CIFAR-10, 50 k images | collapses to the mean image | effective rank 1.29, diversity 0.0018 |
+
+## 4. Key figures
+
+| | |
+|---|---|
+| ![processes](docs/figures/fig1_processes.png) | ![rank](docs/figures/fig3_invariants.png) |
+| Three forward processes (invertible / orthogonal / Gaussian) | Rank and row space are invariant under invertible transforms |
+| ![row absorb](docs/figures/fig_row_absorb.png) | ![summary](docs/figures/summary_rowABC.png) |
+| Zero-multiplication: rank decreases, low-rank rate as a metric | S5-A/B/C on binary MNIST |
+| ![cifar](docs/figures/summary_cifar_grayA256.png) | ![div2k](docs/figures/summary_div2k_grayA.png) |
+| CIFAR grayscale, 256-class head: noise collapse | DIV2K: generated samples are near-copies of a few training images |
+
+## 5. Repository layout
+
+```
+docs/reports/     full reports (Chinese, with English abstracts where useful)
+docs/figures/     figures used in the reports and this README
+src/stage1/       first-stage analysis: elementary-transform experiments (exp.py)
+src/mnist/        MNIST / CIFAR / BSDS / DIV2K training and evaluation code
+metrics/          JSON metrics for every run reported above
+```
+
+Not tracked: datasets (`data/`), checkpoints (`ckpt/`), generated samples (`runs/`);
+regenerate with the scripts below.
+
+## 6. Reproduce
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install torch numpy pillow matplotlib          # CPU is enough for stage1
+python src/stage1/exp.py                            # theory figures (fig1–fig4)
+
+# binary MNIST experiments
+python src/mnist/train.py --scheme rowA --steps 12000
+python src/mnist/train.py --scheme rowB --steps 12000
+python src/mnist/train.py --scheme rowC --steps 12000
+python src/mnist/train.py --scheme mask --steps 12000
+python src/mnist/eval_row_abc.py
+
+# grayscale
+python src/mnist/train_cifar_gray.py --scheme grayA    --steps 20000
+python src/mnist/train_cifar_gray.py --scheme grayA256 --steps 20000
+python src/mnist/evaluate_cifar_gray.py --scheme grayA256 --n_gen 1000
+```
+
+Datasets: MNIST, CIFAR-10, BSDS500 and DIV2K are publicly available; the loading code
+expects the standard archives (see `src/mnist/data.py`, `src/mnist/data_cifar.py`,
+`src/mnist/div2k.py`).
+
+## 7. Progress and roadmap
+
+**Done**
+
+* Theory notes: invariants of elementary transforms; why invertible versions fail;
+  why zero multiplication creates a valid absorbing diffusion (with numeric checks).
+* Binary MNIST: S1/S2 baselines, S3 failure modes, S5-A/B/C row absorption with rank
+  conditioning (ρ ≈ 0.91), scale-up study.
+* Grayscale: continuous-mean and 256-class heads on MNIST and CIFAR; both fail.
+* Natural images: DIV2K/BSDS memorization analysis; full-rank statistics.
+
+**Open**
+
+* Formal theory: a criterion in terms of per-row conditional entropy / sample sharpness
+  that predicts when row absorption works, memorizes, or collapses to the mean.
+* `grayA256` extended runs, larger backbones, better conditional heads (mixture /
+  diffusion head) — to separate capacity from data effects.
+* Rank-conditioned variants (S5-B/C) on natural images with *effective* rank.
+* Longer schedules / parallel unmasking for row-absorption sampling.
+
+## 8. License
+
+MIT — see [LICENSE](LICENSE). The code is research prototype quality; use at your own
+risk. No datasets or model weights are redistributed here.
+
+---
+
+# 中文说明
+
+本仓库研究一个问题：**线性代数里的初等变换能否当作扩散模型的加噪过程来生成图像？**
+包含理论分析与在 MNIST（二值/灰度）、CIFAR-10、BSDS500、DIV2K 上的实验。
+
+**结论速览**
+
+1. **可逆初等变换不行**：它保住了秩、行空间、奇异值这些"不变量"，恰好是扩散先验必须破坏的东西；
+   反向是双射，"去噪"就是求逆，与数据无关。实测 5 000 步后秩与行空间投影矩阵偏差 ≤2×10⁻¹⁵，
+   而盲恢复 R² 在几十步内归零；确定性消元方向甚至比随机方向更早不可读（25% 操作数处 0.015 vs 0.363）。
+2. **允许乘零就修复了**：零矩阵成为所有图像共用的唯一吸收态，过程变成合法的行粒度吸收扩散
+   （与 dLLM 的全 MASK 同构）。二值 MNIST 上 S5-A/B/C 均能出数字（熵 0.867–0.904，多样性 0.15+），
+   B/C 的秩条件可控（Spearman ρ≈0.91）。
+3. **灰度图两种输出头都失败**：连续均值头 → 均值图坍缩（CIFAR 熵 0.150、有效秩 1.29）；
+   256 类离散头 → 噪声坍缩（CIFAR 熵 0.597、有效秩 18.4）。与是否满秩无关
+   （CIFAR 灰度数值秩 31.93/32，MNIST 15.01/28）。
+4. **小样本时坍缩到记忆的少数图**：DIV2K 80 张 → 生成样本是 3 张训练图的近复制
+   （最近邻只落在 13/80 张，top-3 占 86%，MSE 0.0034）；BSDS 300 张 → 坍缩到约 1 张；
+   CIFAR 5 万张 → 坍缩到全局均值。
+5. **扩规模无收益**：二值方案 5 万数据 × 2.4 万步相对 1.2 万 × 1.2 万，所有指标变化 ≤0.02，
+   说明瓶颈在骨干与行粒度条件均值参数化，不在数据量/步数。
+
+**分界线不是"二值 vs 灰度"，而是行粒度条件分布的熵与尖锐度**：二值每像素 1 bit、每行模式少，
+条件模型能给出尖锐预测；灰度 8 bit 条件熵高，均值头坍缩到均值、类别头坍缩到均匀（噪声）。
+
+**仓库结构**：`docs/reports/` 完整中文报告；`docs/figures/` 图；`src/stage1/` 第一阶段
+（初等变换）分析；`src/mnist/` 全部训练/评估代码；`metrics/` 每次运行的指标 JSON。
+数据、权重、生成样本不入库。
+
+**进度**：理论笔记、二值 S1/S2/S3/S5 对照、扩规模、灰度两种输出头、自然图记忆分析均已完成；
+开放问题见英文部分第 7 节（条件熵判据的形式化、更大骨干、有效秩条件、更长采样调度）。
+
+**协议**：MIT。代码为研究原型，不附带任何数据或权重；数据请按各数据集官方渠道获取。

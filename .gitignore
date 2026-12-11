@@ -1,0 +1,12 @@
+# data / weights / artifacts are not tracked
+data/
+ckpt/
+runs/
+*.npz
+*.pt
+*.csv
+__pycache__/
+*.pyc
+.venv/
+.idea/
+.DS_Store
