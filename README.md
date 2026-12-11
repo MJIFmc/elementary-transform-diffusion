@@ -1,5 +1,12 @@
 # Elementary Transformations as Diffusion? — Notes and Experiments
 
+**Hongming Chen** · School of Mathematical Sciences, South China Normal University · `MJIF@m.scnu.edu.cn`
+
+*Preliminary feasibility study, 2026-12-07 → 2026-12-11; published as a snapshot. Not peer
+reviewed, code is research-prototype quality. How the work was done, what AI did and did
+not do, and where the claims stop are stated in
+[§9 Authorship, timeline and AI involvement](#9-authorship-timeline-and-ai-involvement).*
+
 Can the *elementary matrix transformations* of linear algebra be used as the forward
 ("noising") process of a diffusion-like generative model for images? This repository
 contains the theory notes and the experiments we ran to answer that question, from a
@@ -158,6 +165,41 @@ expects the standard archives (see `src/mnist/data.py`, `src/mnist/data_cifar.py
 MIT — see [LICENSE](LICENSE). The code is research prototype quality; use at your own
 risk. No datasets or model weights are redistributed here.
 
+## 9. Authorship, timeline and AI involvement
+
+**Author.** Hongming Chen, School of Mathematical Sciences, South China Normal University
+(`MJIF@m.scnu.edu.cn`). The research question, the design of the control experiments, the
+invariant/absorbing-state argument, the grading vocabulary used throughout
+`docs/reports/` (定理 / 已验证 / 分析 / 猜想 / 存疑), and the choice of what to report and
+what to drop are the author's own. Code implementation, experiment execution, figure
+rendering, literature lookup and first drafts of the prose were produced with AI
+assistance, under that design.
+
+**Traceability.** Every number in this README resolves to a run record in `metrics/*.json`
+or to a table in `docs/reports/`; the figures regenerate from `src/`. Nothing here is
+carried over from a run that has no record on disk.
+
+**Timeline.** A short, self-contained study rather than a long-running programme — the
+repository was assembled and published on 2026-12-11 from the local research directory,
+so its creation date is not the start date:
+
+| Date | Milestone |
+|---|---|
+| 2026-12-07 | `docs/reports/报告.md` — feasibility analysis and literature check; invariants of elementary transforms verified numerically |
+| 2026-12-09 | `docs/reports/附注-乘零与秩指标.md` — multiplication by zero repairs the scheme into a valid absorbing diffusion |
+| 2026-12-10–11 | S5-A/B/C on binary MNIST, scale-up study, grayscale heads, BSDS500 / DIV2K memorization analysis |
+| 2026-12-11 | Repository assembled and published |
+
+**What this repository is not.** It is not a peer-reviewed paper and it does not claim a
+new state-of-the-art generative model. The negative results are reported as results. The
+open problems in §7 are genuinely open: the per-row conditional-entropy criterion is a
+conjecture supported by the experiments here, not a theorem.
+
+**Reproducibility limits, stated plainly.** All runs used one RTX 5070 Laptop GPU (8 GB), a
+1.94 M-parameter UNet and fixed seeds. Datasets and checkpoints are not redistributed, so
+reproduction needs the official dataset archives (see §6); the reported absolute numbers
+should be read as single-machine, single-seed results.
+
 ---
 
 # 中文说明
@@ -193,3 +235,16 @@ risk. No datasets or model weights are redistributed here.
 开放问题见英文部分第 7 节（条件熵判据的形式化、更大骨干、有效秩条件、更长采样调度）。
 
 **协议**：MIT。代码为研究原型，不附带任何数据或权重；数据请按各数据集官方渠道获取。
+
+**作者与 AI 参与**：作者：陈鸿铭（华南师范大学数学科学学院，`MJIF@m.scnu.edu.cn`）。研究问题、
+实验设计与对照方案、"定理 / 已验证 / 分析 / 猜想 / 存疑"的分级口径、结论取舍由本人负责；
+代码实现、实验执行、作图、文献检索与报告初稿由 AI 辅助完成。README 与各报告中的每个数字都可
+在 `metrics/*.json` 或 `docs/reports/` 的表格里追溯，图可由 `src/` 重新生成。
+
+**时间线**：2026-12-07 可行性分析与文献核查 → 12-09 允许乘零后修复为合法的吸收扩散 →
+12-10 至 12-11 二值 S5-A/B/C、扩规模、灰度两种输出头、BSDS/DIV2K 记忆分析 → 12-11 仓库整理发布。
+仓库创建时间晚于研究开始时间，各报告的实际日期见文件头。
+
+**本文不声称的**：不是同行评议论文，不声称新的 SOTA 生成模型；§7 的开放问题（行粒度条件熵判据）
+目前是实验支持下的猜想，不是定理。复现条件为单机单卡（RTX 5070 Laptop 8 GB）、固定种子，
+绝对数值应按此口径解读。
