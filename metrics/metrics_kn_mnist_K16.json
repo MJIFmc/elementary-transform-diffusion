@@ -1,0 +1,16 @@
+{
+  "data": "mnist",
+  "K": 16,
+  "H": 28,
+  "gen_density": 0.11477210372686386,
+  "real_density": 0.13162831962108612,
+  "class_entropy_norm": 0.8347149627293629,
+  "conf": 0.9896849393844604,
+  "pair_diff": 0.2581572137709076,
+  "eff_rank": 9.572097401618958,
+  "real_eff_rank": 7.669014259576797,
+  "memorization_ratio": 0.6640463471412659,
+  "train_ce": 0.4412166945338249,
+  "ce_over_lnK": 0.15913528429034246,
+  "sample_seconds": null
+}

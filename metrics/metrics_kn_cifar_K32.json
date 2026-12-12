@@ -1,0 +1,16 @@
+{
+  "data": "cifar",
+  "K": 32,
+  "H": 32,
+  "gen_density": 0.47611600160598755,
+  "real_density": 0.4795164167881012,
+  "class_entropy_norm": 0.14140983278438463,
+  "conf": 0.9908326268196106,
+  "pair_diff": 0.9585217068994321,
+  "eff_rank": 13.111012544631958,
+  "real_eff_rank": 6.466227476596832,
+  "memorization_ratio": 0.7202462553977966,
+  "train_ce": 2.2642711367607116,
+  "ce_over_lnK": 0.6533305480465389,
+  "sample_seconds": null
+}

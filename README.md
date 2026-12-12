@@ -129,6 +129,24 @@ re-running, the MNIST 256-level result improved from "noise / too bright" (entro
 noise". The conclusion therefore changes: the scheme is **not** binary-specific; it works when
 the per-row conditional distribution is sharp enough for the model (low CE/ln K).
 
+### 3.2c K sweep on MNIST and CIFAR: where is the boundary?
+
+K = 2, 4, …, 256, same 8 k-step budget, row absorption + K-way categorical sampling:
+
+| Data | CE/ln K | class entropy (K=2 → 256) | density (gen vs real) | verdict |
+|---|---:|---|---|---|
+| MNIST (28×28) | 0.155–0.183 (flat) | 0.876 → 0.810 | 0.11–0.13 vs 0.131 | ✅ valid through K=256 |
+| CIFAR-10 gray (32×32) | 0.51 → 0.78 | 0.439 → 0.055 | 0.45–0.48 vs 0.48 | ❌ already broken at K=2 |
+
+![K boundary](docs/figures/fig_k_boundary.png)
+
+* MNIST has **no boundary within K ≤ 256**: 8-bit digits are generated fine.
+* CIFAR is already degenerate at **K = 2** (entropy 0.44 vs 0.88 on MNIST) and gets worse with K.
+* Classifier confidence rises to 1.000 on CIFAR while samples are noise — confidence alone is a
+  misleading metric.
+* The controlling variable is the data's per-row conditional entropy (CE/ln K), not the number
+  of levels: MNIST ≤ 0.18 (works), CIFAR ≥ 0.43 (fails).
+
 ### 3.3 Small-sample behaviour: collapse onto memorized images
 
 | Training set | Behaviour | Evidence |
@@ -148,6 +166,8 @@ the per-row conditional distribution is sharp enough for the model (low CE/ln K)
 | ![cifar](docs/figures/summary_cifar_grayA256.png) | ![div2k](docs/figures/summary_div2k_grayA.png) |
 | ![glyph digits](docs/figures/summary_glyph_digits10.png) | ![glyph cjk](docs/figures/summary_glyph_cjk100_complex.png) |
 | ![K4 digits](docs/figures/summary_glyphK_digits10_K4.png) | ![K8 cjk](docs/figures/summary_glyphK_cjk100_complex_K8.png) |
+| ![K boundary](docs/figures/fig_k_boundary.png) | |
+| K sweep: MNIST has no boundary up to 256; CIFAR fails from K=2 | |
 | K=4 digit glyphs | K=8 complex CJK glyphs |
 | Controlled glyphs: digits10 | Controlled glyphs: complex CJK (ink 0.24) |
 | CIFAR grayscale, 256-class head: noise collapse | DIV2K: generated samples are near-copies of a few training images |
@@ -283,6 +303,12 @@ CJK 100 类 × 简单/中/复杂墨量），同 S5-A 流程各 8 000 步。结�
 **分界线不是"二值 vs 灰度"，而是行粒度条件分布的熵与尖锐度（模型可达的 CE/lnK）**：
 K 值字形实验（K=2/3/4/8）全部工作；MNIST 灰度 256 类也可用；只有 CIFAR 灰度这类高熵数据
 退化。按 CE/lnK 排序：字形 0.05–0.13、MNIST 灰度 ~0.15（可生成）、CIFAR 灰度 ~0.76（统计匹配噪声）。
+
+**K 值边界扫描（MNIST vs CIFAR）**：K=2…256 各 8 000 步。MNIST 的 CE/lnK 稳定在 0.155–0.183，
+K 到 256（8-bit）仍可生成、密度吻合——**MNIST 在 256 以内没有边界**；CIFAR 灰度 CE/lnK 从 0.51（K=2）
+升到 0.78（K=256），类别熵从 0.439 跌到 0.055——**二值就已失效**。所以边界不在某个 K，而在数据：
+判据仍是行粒度条件熵（CE/lnK）。另注意 CIFAR 分类器置信度升到 1.000 但样本是噪声，置信度不能单独用。
+详见 `docs/reports/报告_K扫描.md`。
 
 **勘误（2026-12-13）**：此前 256 类采样器有 reshape bug（`(B,K,W)` 未 permute），导致
 "灰度 256 类噪声/过亮"的错误结论；修复并重跑后 MNIST 灰度 256 类可辨、CIFAR 为统计匹配噪声。
