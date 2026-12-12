@@ -1,0 +1,42 @@
+[
+  {
+    "data": "mnist",
+    "K": 2,
+    "ce_teacher_forced": 0.094435879922643,
+    "ce_free_running": 0.6170954284619312,
+    "ent_teacher_forced": 0.09558544900952554,
+    "ent_free_running": 0.11928268202713557,
+    "entropy_drift": 0.023697233017610037,
+    "entropy_drift_rel": 0.2479167411270778
+  },
+  {
+    "data": "mnist",
+    "K": 256,
+    "ce_teacher_forced": 0.7918241315958451,
+    "ce_free_running": 2.2956462684942753,
+    "ent_teacher_forced": 0.7948515609819062,
+    "ent_free_running": 0.41581302273030185,
+    "entropy_drift": -0.3790385382516044,
+    "entropy_drift_rel": -0.4768670741281122
+  },
+  {
+    "data": "cifar",
+    "K": 2,
+    "ce_teacher_forced": 0.2879216503351927,
+    "ce_free_running": 0.8581449221819639,
+    "ent_teacher_forced": 0.2850081934593618,
+    "ent_free_running": 0.5566202811896801,
+    "entropy_drift": 0.2716120877303183,
+    "entropy_drift_rel": 0.9529974715237315
+  },
+  {
+    "data": "cifar",
+    "K": 256,
+    "ce_teacher_forced": 4.020477965474129,
+    "ce_free_running": 6.444875553250313,
+    "ent_teacher_forced": 4.055465042591095,
+    "ent_free_running": 4.889540746808052,
+    "entropy_drift": 0.8340757042169571,
+    "entropy_drift_rel": 0.20566709254237686
+  }
+]

@@ -221,6 +221,7 @@ expects the standard archives (see `src/mnist/data.py`, `src/mnist/data_cifar.py
 * Natural images: DIV2K/BSDS memorization analysis; full-rank statistics.
 * Controlled glyph experiments: font-rendered binary text across class counts and stroke complexity.
 * K-level quantization (K=2/3/4/8) and the sharpness (CE/ln K) criterion; sampler bug fix and re-runs.
+* **Theory section** (`docs/reports/理论_行吸收扩散.md`): construction/training/generation in linear-algebra language, 14 experimental propositions, and the error decomposition (training loss = conditional entropy + marginal fit error; generation error = training loss − joint conditional entropy).
 
 **Open**
 
@@ -303,6 +304,12 @@ CJK 100 类 × 简单/中/复杂墨量），同 S5-A 流程各 8 000 步。结�
 **分界线不是"二值 vs 灰度"，而是行粒度条件分布的熵与尖锐度（模型可达的 CE/lnK）**：
 K 值字形实验（K=2/3/4/8）全部工作；MNIST 灰度 256 类也可用；只有 CIFAR 灰度这类高熵数据
 退化。按 CE/lnK 排序：字形 0.05–0.13、MNIST 灰度 ~0.15（可生成）、CIFAR 灰度 ~0.76（统计匹配噪声）。
+
+**理论板块**（`docs/reports/理论_行吸收扩散.md`）：把构造/训练/生成写成线性代数条件，把实验结果写成 14 条待解释命题，
+再给出理论解释。核心是定理 4（误差分解）：逐像素独立头的训练损失 = 条件熵 + 边际拟合误差，而**生成误差 = 训练损失 − 联合条件熵**
+= 条件总相关 + 边际拟合误差。推论：训练损失是生成误差的上界（故"CE/lnK 小 ⟹ 可生成"是严格结论，反之不成立）；
+逐像素掩码扩散（d=1）没有总相关项；次序在模型误设定时起作用。定理 5：总相关 ≤ (d−1)·h_max，即锐度是充分条件。
+数值核对：3×3 精确枚举验证链式法则与分解（误差 1e-16 量级）、定理 5 上界 0 次违反、6 个次序的 KL 互不相同。
 
 **K 值边界扫描（MNIST vs CIFAR）**：K=2…256 各 8 000 步。MNIST 的 CE/lnK 稳定在 0.155–0.183，
 K 到 256（8-bit）仍可生成、密度吻合——**MNIST 在 256 以内没有边界**；CIFAR 灰度 CE/lnK 从 0.51（K=2）
