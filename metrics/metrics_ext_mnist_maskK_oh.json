@@ -1,0 +1,18 @@
+{
+  "name": "逐像素掩码 + one-hot 内容",
+  "gen_density": 0.04559779167175293,
+  "real_density": 0.13162830471992493,
+  "pair_diff": 0.16091756615776948,
+  "real_pair_diff": 0.26896938775510204,
+  "pair_mse": 0.04925520718097687,
+  "real_pair_mse": 0.13689275085926056,
+  "class_entropy_norm": 0.8402576666756432,
+  "conf": 0.6512841582298279,
+  "eff_rank": 9.79265998840332,
+  "real_eff_rank": 7.669014259576797,
+  "memorization_ratio": 0.9467917084693909,
+  "scheme": "maskK_oh",
+  "data": "mnist",
+  "train_ce": 0.3623594991564751,
+  "ce_over_lnK": 0.13069356311301378
+}

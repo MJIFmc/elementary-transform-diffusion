@@ -3,13 +3,13 @@ import argparse, os, time
 import numpy as np
 import torch
 from model import SmallUNet
-from processes_ext import GaussianGrayProcess, PixelMaskCategoricalProcess, ChainPlaneProcess
+from processes_ext import GaussianGrayProcess, PixelMaskCategoricalProcess, PixelMaskOneHotProcess, ChainPlaneProcess
 from common import set_seed, get_device, EMA
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True, choices=["mnist", "cifar"])
-    ap.add_argument("--scheme", required=True, choices=["gauss", "maskK", "chain"])
+    ap.add_argument("--scheme", required=True, choices=["gauss", "maskK", "maskK_oh", "chain"])
     ap.add_argument("--plane", type=int, default=6, help="chain：当前平面 k（上下文为 k+1..7）")
     ap.add_argument("--steps", type=int, default=8000)
     ap.add_argument("--batch", type=int, default=128)
@@ -24,11 +24,12 @@ def main():
         tr = torch.from_numpy(d["train_x"].astype(np.float32) / 255.0).unsqueeze(1).to(dev)
         proc = GaussianGrayProcess(device=dev, H=tr.shape[-1])
         tag = f"{args.data}_gauss"
-    elif args.scheme == "maskK":
+    elif args.scheme in ("maskK", "maskK_oh"):
         d = np.load(os.path.join(root, "data", "k", f"{args.data}_K16.npz"))
         tr = torch.from_numpy(d["train_x"].astype(np.float32)).unsqueeze(1).to(dev)
-        proc = PixelMaskCategoricalProcess(device=dev, H=tr.shape[-1], K=16)
-        tag = f"{args.data}_maskK"
+        cls = PixelMaskOneHotProcess if args.scheme == "maskK_oh" else PixelMaskCategoricalProcess
+        proc = cls(device=dev, H=tr.shape[-1], K=16)
+        tag = f"{args.data}_{args.scheme}"
     else:
         k = args.plane
         d = np.load(os.path.join(root, "data", "bp", f"{args.data}_ref.npz"))

@@ -207,10 +207,12 @@ planes), with absorption ("multiply by zero") along different modes. 1.26 M 3-D 
 | MNIST per-pixel mask, 2-D scalar | **0.033**/0.132 | 0.30× | 0.787 | 9.7/7.7 | 1.07 |
 | CIFAR per-pixel mask, 2-D scalar | **0.023**/0.480 | 0.17× | 0.482 | 19.3/6.8 | 1.46 |
 
-1. **The binary tensor representation fixes a density collapse.** With the same per-pixel masking, the 2-D
-   *scalar* encoding (level/15) collapses to density 0.023 / 0.033, while the 3-D one-hot encoding gives
-   0.483 / 0.138 (real 0.480 / 0.132): in the scalar encoding "empty canvas" and "gray level 0" are
-   indistinguishable in the content channel; one-hot separates them (all-zero fiber vs. a 1 at level 0).
+1. **Per-pixel masking collapses in 2-D but not in 3-D — and the reason is the architecture, not the encoding.**
+   Density (gen / real): 3D-fiber 0.138/0.132 (MNIST) and 0.483/0.480 (CIFAR); 2-D per-pixel mask with
+   scalar content 0.033 / 0.023; with **one-hot** content (same 2-D backbone, same budget) 0.046 / 0.019;
+   budget-matched (batch 64, 6 k steps) 0.031 / 0.035. My first explanation — that one-hot separates
+   "empty canvas" from "gray level 0" — was **refuted** by these controls; what remains is the 3-D
+   convolution itself (3x3x3 convolutions and normalisation across the gray axis).
 2. **Granularity beats direction**: per-pixel (fiber) > row (slab) > per-level. The per-level scheme fails
    because per-pixel independent decisions cannot satisfy the global histogram constraint — the same
    product-structure mechanism as Theorem 4.
@@ -407,7 +409,7 @@ K 到 256（8-bit）仍可生成、密度吻合——**MNIST 在 256 以内没�
 
 **三维灰度张量、条件链与成熟方案对照（2026-12-13，无人值守 33 项）**：把灰度图写成三维二值张量
 （one-hot 或位平面），沿不同模态"乘零"吸收（slab=空间行、fiber=灰度纤维、level=逐灰度层、bits_slab=联合位平面）。
-要点：(1) **one-hot 表示消除标量编码的密度塌缩**（逐像素掩码下 2D 标量密度 0.023/0.033 → 3D one-hot 0.483/0.138）；
+要点：(1) **逐像素掩码在三维下不塌缩、二维下塌缩**（3D-fiber 密度 0.138/0.483；2D 标量 0.033/0.023、2D one-hot 0.046/0.019、预算对齐 0.031/0.035）——最初归因于 one-hot 编码，受控实验已否定，差异来自三维卷积架构；
 (2) 粒度比方向重要：逐像素 > 行 > 逐层（level 因全局直方图约束失败）；(3) **条件链基本消除重影**
 （MNIST 中间灰度占比 0.986→0.729，平面一致率 0.835→0.925，真实 0.935），但在 CIFAR 上把失败模式从噪声变成
 "记忆 14 张训练图"（top-3 占 87%、记忆比 1.38）；(4) 与 DDPM 同预算对照：MNIST 持平（3D-fiber 熵 0.981 vs 0.977），

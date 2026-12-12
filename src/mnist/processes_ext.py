@@ -117,3 +117,15 @@ class ChainPlaneProcess:
                 filled[bidx, row] = True
             outs.append(content)
         return torch.cat(outs)                                                  # (n,1,H,H) ∈ {0,1}
+
+
+class PixelMaskOneHotProcess(PixelMaskCategoricalProcess):
+    """受控对照：与 PixelMaskCategoricalProcess 完全相同的掩码与采样，只把内容编码从
+    标量（level/(K-1)）换成 one-hot —— 用来验证"未填"与"灰度 0"不可区分是否导致密度塌缩。"""
+    def __init__(self, device="cuda", H=32, K=16, T=None):
+        super().__init__(device, H, K, T)
+        self.in_ch = 1 + K
+    def _input(self, content, mask):
+        lvl = content[:, 0].round().long().clamp(0, self.K - 1)
+        oh = F.one_hot(lvl, self.K).float().permute(0, 3, 1, 2) * (~mask)[:, None].float()
+        return torch.cat([oh, mask[:, None].float()], dim=1)

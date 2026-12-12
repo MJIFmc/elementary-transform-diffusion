@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from model import SmallUNet
 from processes import RowAbsorbProcess
-from processes_ext import GaussianGrayProcess, PixelMaskCategoricalProcess, ChainPlaneProcess
+from processes_ext import GaussianGrayProcess, PixelMaskCategoricalProcess, PixelMaskOneHotProcess, ChainPlaneProcess
 from common import set_seed, get_device
 from metrics_gray import gray_metrics, save_grid, load_ref, ROOT
 
@@ -19,7 +19,7 @@ def load_model(proc, path, dev):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True, choices=["mnist", "cifar"])
-    ap.add_argument("--scheme", required=True, choices=["gauss", "maskK", "chain"])
+    ap.add_argument("--scheme", required=True, choices=["gauss", "maskK", "maskK_oh", "chain"])
     ap.add_argument("--n_gen", type=int, default=500)
     ap.add_argument("--seed", type=int, default=20261213)
     args = ap.parse_args(); dev = get_device(); set_seed(args.seed + 1)
@@ -33,13 +33,15 @@ def main():
         gen = proc.sample(m, args.n_gen).cpu().numpy()[:, 0]
         tag = f"{data}_gauss"; name = "DDPM（连续灰度基线）"
         lf = os.path.join(ROOT, "runs", f"loss_ext_{tag}.csv"); lnk = None
-    elif args.scheme == "maskK":
+    elif args.scheme in ("maskK", "maskK_oh"):
         real, val = load_ref(data, "K16")
         H = real.shape[1]
-        proc = PixelMaskCategoricalProcess(device=dev, H=H, K=16)
-        m = load_model(proc, os.path.join(ROOT, "ckpt", f"ext_{data}_maskK.pt"), dev)
+        cls = PixelMaskOneHotProcess if args.scheme == "maskK_oh" else PixelMaskCategoricalProcess
+        proc = cls(device=dev, H=H, K=16)
+        m = load_model(proc, os.path.join(ROOT, "ckpt", f"ext_{data}_{args.scheme}.pt"), dev)
         gen = proc.sample(m, args.n_gen).cpu().numpy()[:, 0] / 15.0
-        tag = f"{data}_maskK"; name = "逐像素掩码 + 16 类头"
+        tag = f"{data}_{args.scheme}"
+        name = "逐像素掩码 + one-hot 内容" if args.scheme == "maskK_oh" else "逐像素掩码 + 16 类头（标量内容）"
         lf = os.path.join(ROOT, "runs", f"loss_ext_{tag}.csv"); lnk = float(np.log(16))
     else:
         real, val = load_ref(data, "K16")
