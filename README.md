@@ -98,13 +98,36 @@ controlled binary glyphs from an open-source font (HarmonyOS Sans SC Medium), wi
 | Data | Output head | Result | Entropy / ln 10 | Effective rank |
 |---|---|---|---:|---:|
 | MNIST gray 28×28 | continuous mean | ✗ stripes | 0.581 | 5.5 |
-| MNIST gray 28×28 | 256-class categorical | ✗ noise / too bright | 0.340 | 15.4 |
+| MNIST gray 28×28 | 256-class categorical | ✓ digits (speckled) | 0.757 | 9.9 |
 | CIFAR-10 gray 32×32 | continuous mean | ✗ mean image | 0.150 | 1.29 |
-| CIFAR-10 gray 32×32 | 256-class categorical | ✗ pure noise | 0.597 | 18.4 |
+| CIFAR-10 gray 32×32 | 256-class categorical | ✗ statistics-matching noise | 0.225 | 13.8 |
 
 Natural images are numerically full-rank (CIFAR gray: 31.93 / 32; MNIST: 15.01 / 28),
 so rank is *not* the dividing line. The failure tracks the **per-pixel/per-row
 conditional entropy**: binary data is sharply predictable (1 bit), grayscale is not.
+
+### 3.2b K-level quantization: binary vs sharpness
+
+Same glyph sets rendered as K-level grayscale (K = 2, 3, 4, 8), with a K-way categorical head
+and sampling from the class distribution. All K ∈ {2,3,4,8} work (entropy 0.89–0.96, density
+error ≤ 0.01). With the 256-level head, MNIST grayscale also works (entropy 0.757); CIFAR
+grayscale produces statistics-matching noise (entropy 0.225, 868/1000 classified as "deer").
+
+The ordering variable is the model's achievable **conditional sharpness**, CE/ln K:
+
+| Experiment | K | CE / ln K | Result |
+|---|---:|---:|---|
+| glyph digits | 2–4 | 0.047–0.059 | ✅ recognizable |
+| glyph complex CJK | 2–8 | 0.107–0.126 | ✅ recognizable |
+| MNIST grayscale | 256 | ~0.153 | ✅ digits (speckled) |
+| CIFAR grayscale | 256 | ~0.764 | ❌ statistics-matching noise |
+
+**Correction (2026-12-13).** An earlier version of the categorical sampler reshaped `(B,K,W)`
+directly, sampling from a scrambled distribution. After fixing it (permute before reshape) and
+re-running, the MNIST 256-level result improved from "noise / too bright" (entropy 0.340) to
+"speckled digits" (entropy 0.757), and CIFAR 256-level from "pure noise" to "statistics-matching
+noise". The conclusion therefore changes: the scheme is **not** binary-specific; it works when
+the per-row conditional distribution is sharp enough for the model (low CE/ln K).
 
 ### 3.3 Small-sample behaviour: collapse onto memorized images
 
@@ -124,6 +147,8 @@ conditional entropy**: binary data is sharply predictable (1 bit), grayscale is 
 | Zero-multiplication: rank decreases, low-rank rate as a metric | S5-A/B/C on binary MNIST |
 | ![cifar](docs/figures/summary_cifar_grayA256.png) | ![div2k](docs/figures/summary_div2k_grayA.png) |
 | ![glyph digits](docs/figures/summary_glyph_digits10.png) | ![glyph cjk](docs/figures/summary_glyph_cjk100_complex.png) |
+| ![K4 digits](docs/figures/summary_glyphK_digits10_K4.png) | ![K8 cjk](docs/figures/summary_glyphK_cjk100_complex_K8.png) |
+| K=4 digit glyphs | K=8 complex CJK glyphs |
 | Controlled glyphs: digits10 | Controlled glyphs: complex CJK (ink 0.24) |
 | CIFAR grayscale, 256-class head: noise collapse | DIV2K: generated samples are near-copies of a few training images |
 
@@ -175,6 +200,7 @@ expects the standard archives (see `src/mnist/data.py`, `src/mnist/data_cifar.py
 * Grayscale: continuous-mean and 256-class heads on MNIST and CIFAR; both fail.
 * Natural images: DIV2K/BSDS memorization analysis; full-rank statistics.
 * Controlled glyph experiments: font-rendered binary text across class counts and stroke complexity.
+* K-level quantization (K=2/3/4/8) and the sharpness (CE/ln K) criterion; sampler bug fix and re-runs.
 
 **Open**
 
@@ -240,9 +266,9 @@ should be read as single-machine, single-seed results.
 2. **允许乘零就修复了**：零矩阵成为所有图像共用的唯一吸收态，过程变成合法的行粒度吸收扩散
    （与 dLLM 的全 MASK 同构）。二值 MNIST 上 S5-A/B/C 均能出数字（熵 0.867–0.904，多样性 0.15+），
    B/C 的秩条件可控（Spearman ρ≈0.91）。
-3. **灰度图两种输出头都失败**：连续均值头 → 均值图坍缩（CIFAR 熵 0.150、有效秩 1.29）；
-   256 类离散头 → 噪声坍缩（CIFAR 熵 0.597、有效秩 18.4）。与是否满秩无关
-   （CIFAR 灰度数值秩 31.93/32，MNIST 15.01/28）。
+3. **灰度图**：连续均值头仍失败（MNIST 条带、CIFAR 均值图，熵 0.150）；256 类离散头在
+   **MNIST 上可用**（熵 0.757、背景 0.135≈真实 0.131），在 CIFAR 上失败但表现为"统计匹配的噪声"
+   （熵 0.225、有效秩 13.8）。与是否满秩无关（CIFAR 灰度数值秩 31.93/32，MNIST 15.01/28）。
 4. **小样本时坍缩到记忆的少数图**：DIV2K 80 张 → 生成样本是 3 张训练图的近复制
    （最近邻只落在 13/80 张，top-3 占 86%，MSE 0.0034）；BSDS 300 张 → 坍缩到约 1 张；
    CIFAR 5 万张 → 坍缩到全局均值。
@@ -254,8 +280,13 @@ CJK 100 类 × 简单/中/复杂墨量），同 S5-A 流程各 8 000 步。结�
 密度吻合（误差 ≤0.01），复杂度从墨量 0.12 到 0.24 全部可生成（熵 0.87–0.92）；复杂度主要改变"记忆倾向"
 （记忆比 0.05→0.39）。说明"图像种类数"不是限制因素，二值字形上方案稳定有效。
 
-**分界线不是"二值 vs 灰度"，而是行粒度条件分布的熵与尖锐度**：二值每像素 1 bit、每行模式少，
-条件模型能给出尖锐预测；灰度 8 bit 条件熵高，均值头坍缩到均值、类别头坍缩到均匀（噪声）。
+**分界线不是"二值 vs 灰度"，而是行粒度条件分布的熵与尖锐度（模型可达的 CE/lnK）**：
+K 值字形实验（K=2/3/4/8）全部工作；MNIST 灰度 256 类也可用；只有 CIFAR 灰度这类高熵数据
+退化。按 CE/lnK 排序：字形 0.05–0.13、MNIST 灰度 ~0.15（可生成）、CIFAR 灰度 ~0.76（统计匹配噪声）。
+
+**勘误（2026-12-13）**：此前 256 类采样器有 reshape bug（`(B,K,W)` 未 permute），导致
+"灰度 256 类噪声/过亮"的错误结论；修复并重跑后 MNIST 灰度 256 类可辨、CIFAR 为统计匹配噪声。
+详见 `docs/reports/报告_K值.md`。
 
 **仓库结构**：`docs/reports/` 完整中文报告；`docs/figures/` 图；`src/stage1/` 第一阶段
 （初等变换）分析；`src/mnist/` 全部训练/评估代码；`metrics/` 每次运行的指标 JSON。

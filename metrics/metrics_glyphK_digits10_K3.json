@@ -1,0 +1,18 @@
+{
+  "name": "digits10",
+  "K": 3,
+  "classes": 10,
+  "gen_density": 0.12064668536186218,
+  "real_density": 0.12759266793727875,
+  "pair_diff": 0.16096955822088274,
+  "pair_diff_std": 0.0335787878187611,
+  "class_entropy": 2.1999481890690986,
+  "class_entropy_norm": 0.9554253589857612,
+  "distinct_nn_classes": 10,
+  "gen_nn_l1": 0.04906887758430094,
+  "test_nn_l1": 0.0017474489833693952,
+  "memorization_ratio": 0.035612164650701286,
+  "train_ce": 0.05527925143949688,
+  "lnK": 1.0986122886681098,
+  "ce_over_lnK": 0.05031734307879812
+}

@@ -1,0 +1,18 @@
+{
+  "name": "cjk100_complex",
+  "K": 2,
+  "classes": 100,
+  "gen_density": 0.23488520085811615,
+  "real_density": 0.22990471124649048,
+  "pair_diff": 0.17458593861868166,
+  "pair_diff_std": 0.020056701037124813,
+  "class_entropy": 4.216812200162632,
+  "class_entropy_norm": 0.9156691348764708,
+  "distinct_nn_classes": 91,
+  "gen_nn_l1": 0.07230102040991188,
+  "test_nn_l1": 0.03022534020865957,
+  "memorization_ratio": 0.41804859211181106,
+  "train_ce": 0.0797283996976912,
+  "lnK": 0.6931471805599453,
+  "ce_over_lnK": 0.11502376686187223
+}

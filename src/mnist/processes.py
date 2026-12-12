@@ -305,7 +305,7 @@ class GrayCategoricalProcess:
                 tt = torch.full((b,), (H - step) / float(H), device=self.device)
                 logits = model(self._input(content, ~filled), tt)   # (b,256,H,W)
                 # 只为当前行逐像素采样类别
-                row_logits = logits[bidx, :, row, :]               # (b,256,W)
+                row_logits = logits[bidx, :, row, :].permute(0, 2, 1)   # (b,W,256)
                 samp = torch.multinomial(
                     torch.softmax(row_logits.reshape(-1, 256), dim=-1), 1).reshape(b, 1, H)  # (b,1,W)
                 content = content.clone()
@@ -315,6 +315,59 @@ class GrayCategoricalProcess:
                     traj.append((f"填充行 {step+1}/{H}", content[0, 0].cpu().numpy().copy()))
             outputs.append(content.clamp(0, 1))
         out = torch.cat(outputs)
+        return (out, traj) if return_trajectory else out
+
+class LevelCategoricalProcess:
+    """K 值灰度行吸收（K=2,3,4,8,...）：像素取值 0..K-1，按 K 类分布采样。
+    用于检验「二值 vs 锐度」：K 增大即每像素熵增大，输出仍是离散采样（锐利）。"""
+    in_ch = 2
+    def __init__(self, device="cuda", H=28, K=4):
+        self.device = device
+        self.H = H
+        self.K = K
+        self.out_ch = K
+        self.T = H
+    def _input(self, content, mask_rows):
+        B, _, H, W = content.shape
+        mask = mask_rows.view(B, 1, H, 1).expand(B, 1, H, W).float()
+        return torch.cat([content, mask], dim=1)
+    def loss(self, model, x0):
+        B, _, H, W = x0.shape
+        K = self.K
+        t = torch.randint(1, H + 1, (B,), device=x0.device)
+        order = torch.rand(B, H, device=x0.device).argsort(dim=1)
+        ranks = order.argsort(dim=1)
+        mask = ranks < t[:, None]
+        xt = x0 * (~mask[:, None, :, None]).float()
+        logits = model(self._input(xt / (K - 1.0), mask), t.float() / H)   # (B,K,H,W)
+        tgt = x0[:, 0].round().long().clamp(0, K - 1)
+        ce = F.cross_entropy(logits, tgt, reduction="none")               # (B,H,W)
+        w = mask.view(B, H, 1).expand(B, H, W).float()
+        return (ce * w).sum() / w.sum().clamp_min(1.0)
+    @torch.no_grad()
+    def sample(self, model, n, chunk=250, return_trajectory=False):
+        model.eval()
+        K, H = self.K, self.H
+        out_imgs, traj = [], []
+        for start in range(0, n, chunk):
+            b = min(chunk, n - start)
+            content = torch.zeros(b, 1, H, H, device=self.device)
+            order = torch.rand(b, H, device=self.device).argsort(dim=1)
+            filled = torch.zeros(b, H, dtype=torch.bool, device=self.device)
+            bidx = torch.arange(b, device=self.device)
+            for step in range(H):
+                row = order[:, step]
+                tt = torch.full((b,), (H - step) / float(H), device=self.device)
+                logits = model(self._input(content, ~filled), tt)
+                row_logits = logits[bidx, :, row, :].permute(0, 2, 1)      # (b,W,K)
+                samp = torch.multinomial(torch.softmax(row_logits.reshape(-1, K), -1), 1)
+                content = content.clone()
+                content[bidx, 0, row, :] = samp.reshape(b, -1).float() / (K - 1.0)
+                filled[bidx, row] = True
+                if return_trajectory and start == 0 and b == 1:
+                    traj.append((step, content[0, 0].cpu().numpy().copy()))
+            out_imgs.append((content.clamp(0, 1) * (K - 1)).round())
+        out = torch.cat(out_imgs)
         return (out, traj) if return_trajectory else out
 
 class RowAbsorbProcess:
