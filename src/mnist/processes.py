@@ -380,11 +380,12 @@ class RowAbsorbProcess:
     """
     out_ch = 1
     needs_ranks = False          # 子类实例里按 mode 设定
-    def __init__(self, scheme, device="cuda", train_ranks=None):
+    def __init__(self, scheme, device="cuda", train_ranks=None, H=28):
         self.scheme = scheme
         self.mode = scheme[-1]
         self.device = device
-        self.T = 28
+        self.H = H
+        self.T = H
         self.in_ch = 2 if self.mode == "A" else 3
         self.needs_ranks = self.mode != "A"
         self.train_ranks = train_ranks
@@ -401,7 +402,7 @@ class RowAbsorbProcess:
         mask_2d = mask_rows.view(B, 1, H, 1).expand(B, 1, H, W).float()
         chs = [content, mask_2d]
         if self.mode != "A":
-            chs.append((r.float() / 28.0).view(B, 1, 1, 1).expand(B, 1, H, W))
+            chs.append((r.float() / float(self.H)).view(B, 1, 1, 1).expand(B, 1, H, W))
         return torch.cat(chs, dim=1)
     def loss(self, model, x0, ranks=None):
         B, _, Hm, Wm = x0.shape
@@ -424,12 +425,12 @@ class RowAbsorbProcess:
         w = mask_rows.view(B, 1, Hm, 1).expand_as(bce).float()
         return (bce * w).sum() / w.sum().clamp_min(1.0)
     def _fill(self, model, content, r, m, traj=None):
-        filled = torch.zeros(m, 28, dtype=torch.bool, device=self.device)
+        filled = torch.zeros(m, self.H, dtype=torch.bool, device=self.device)
         if self.mode == "C":
             # loss 遮盖 0..t-1，揭示顺序必须是 27,26,...,0，使剩余未填行始终为 0..t-1
-            fill_order = torch.arange(27, -1, -1, device=self.device).unsqueeze(0).expand(m, 28)
+            fill_order = torch.arange(self.H - 1, -1, -1, device=self.device).unsqueeze(0).expand(m, self.H)
         else:
-            fill_order = torch.rand(m, 28, device=self.device).argsort(dim=1)
+            fill_order = torch.rand(m, self.H, device=self.device).argsort(dim=1)
         b_idx = torch.arange(m, device=self.device)
         for s in range(self.T):
             row = fill_order[:, s]
@@ -442,7 +443,7 @@ class RowAbsorbProcess:
             content[b_idx, 0, row, :] = sampled[b_idx, row, :]
             filled[b_idx, row] = True
             if traj is not None and s in (3, 9, 17, 27):
-                traj.append((f"填充 {s+1}/28", content[0, 0].detach().cpu().numpy()))
+                traj.append((f"填充 {s+1}/{self.H}", content[0, 0].detach().cpu().numpy()))
         return content
     @torch.no_grad()
     def sample(self, model, n, chunk=250, return_r=False):
@@ -453,13 +454,13 @@ class RowAbsorbProcess:
             traj = None
             if self.mode == "A":
                 r = None
-                content = torch.zeros(m, 1, 28, 28, device=self.device)
+                content = torch.zeros(m, 1, self.H, self.H, device=self.device)
             else:
                 r = self._sample_r(m)
                 content = self.canvas_tab[r].unsqueeze(1).clone()
             if self.mode == "C":
-                content = torch.zeros(m, 1, 28, 28, device=self.device)
-                for k in range(1, 29):
+                content = torch.zeros(m, 1, self.H, self.H, device=self.device)
+                for k in range(1, self.H + 1):
                     grow = (r >= k)[:, None]
                     content[:, 0, k - 1, :] = torch.where(
                         grow, self.canvas_tab[r][:, k - 1, :], content[:, 0, k - 1, :])

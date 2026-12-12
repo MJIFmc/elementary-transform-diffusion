@@ -147,6 +147,44 @@ K = 2, 4, …, 256, same 8 k-step budget, row absorption + K-way categorical sam
 * The controlling variable is the data's per-row conditional entropy (CE/ln K), not the number
   of levels: MNIST ≤ 0.18 (works), CIFAR ≥ 0.43 (fails).
 
+### 3.3 Bit-plane decomposition: generate each plane, then stack
+
+A natural idea for real images: split an 8-bit grayscale image into binary (or ternary) planes,
+train one row-absorption model per plane, generate each plane independently and stack the canvases
+back into a grayscale image. We ran it on CIFAR-10 gray (8 binary + 4 ternary planes) with an MNIST control.
+
+![bit-plane stack](docs/figures/fig_bp_stack.png)
+
+| Stack | pair MSE (gen / real) | ratio | class entropy | eff. rank (gen / real) |
+|---|---:|---:|---:|---:|
+| CIFAR BP4 (4 MSB planes, 16 levels) | 0.1870 / 0.1260 | 1.48× | 0.578 | 18.1 / 7.1 |
+| control: real planes, shuffled across images | 0.1844 / 0.1260 | 1.46× | 0.655 | 13.4 / 7.1 |
+| control: random binary planes | 0.1889 / 0.1260 | 1.50× | 0.119 | 18.9 / 7.1 |
+| CIFAR T4 (4 ternary planes, 81 levels) | 0.1170 / 0.1121 | 1.04× | 0.565 | 15.6 / 6.3 |
+| CIFAR BP8 (8 planes, 256 levels) | 0.1663 / 0.1121 | 1.48× | 0.590 | 17.6 / 6.3 |
+| MNIST BP4 (control) | 0.0605 / 0.1396 | 0.43× | 0.804 | 11.5 / — |
+
+**Independent plane generation + stacking does not work**, and it fails in two different ways:
+
+* **MNIST → ghost digits.** Each plane is generated well (CE/ln K 0.18–0.24, autocorrelation 0.41–0.46
+  vs 0.62–0.71 real), but MNIST bit planes are highly redundant: 2.76 of the 4 bits are shared
+  information. Independent planes therefore superimpose four *different* digits. Shuffling real planes
+  across images produces the same ghosting, so it is plane independence, not generation quality.
+* **CIFAR → salt-and-pepper noise.** Densities match, but the spatial structure of every plane collapses
+  (autocorrelation of the MSB plane 0.811 → 0.132). Inter-plane dependence is only 0.12 bit here,
+  so the loss is *within-plane* structure.
+
+Per-plane learnability (CE/ln K, binary p0 → p7): CIFAR 0.995, 0.992, 0.983, 0.966, 0.931, 0.857, 0.721,
+0.511 (MSB ≡ the K=2 CIFAR model); MNIST p4 → p7: 0.239, 0.229, 0.212, 0.182.
+
+A preregistered "MSE ≤ 1.3× real and entropy ≥ 0.5" criterion is *numerically* met by T4 (1.04×, 0.565)
+while the images are noise — the top ternary plane collapses toward its middle level, which lowers pixel
+variance. The criterion is reported as failed rather than quietly re-tuned; post-hoc diagnostics
+(plane autocorrelation, effective rank 15.6 vs 6.3) reject it.
+
+The fix this suggests is **conditional bit-plane generation** (generate the MSB plane first, then each
+lower plane conditioned on the higher ones) rather than independent generation followed by stacking.
+
 ### 3.3 Small-sample behaviour: collapse onto memorized images
 
 | Training set | Behaviour | Evidence |
@@ -167,6 +205,8 @@ K = 2, 4, …, 256, same 8 k-step budget, row absorption + K-way categorical sam
 | ![glyph digits](docs/figures/summary_glyph_digits10.png) | ![glyph cjk](docs/figures/summary_glyph_cjk100_complex.png) |
 | ![K4 digits](docs/figures/summary_glyphK_digits10_K4.png) | ![K8 cjk](docs/figures/summary_glyphK_cjk100_complex_K8.png) |
 | ![K boundary](docs/figures/fig_k_boundary.png) | |
+| ![bit-plane stack](docs/figures/fig_bp_stack.png) | ![bit-plane MNIST](docs/figures/fig_bp_stack_mnist.png) |
+| CIFAR: independent bit planes stacked → noise | MNIST control: stacked planes → ghost digits |
 | K sweep: MNIST has no boundary up to 256; CIFAR fails from K=2 | |
 | K=4 digit glyphs | K=8 complex CJK glyphs |
 | Controlled glyphs: digits10 | Controlled glyphs: complex CJK (ink 0.24) |
@@ -221,6 +261,7 @@ expects the standard archives (see `src/mnist/data.py`, `src/mnist/data_cifar.py
 * Natural images: DIV2K/BSDS memorization analysis; full-rank statistics.
 * Controlled glyph experiments: font-rendered binary text across class counts and stroke complexity.
 * K-level quantization (K=2/3/4/8) and the sharpness (CE/ln K) criterion; sampler bug fix and re-runs.
+* Bit-plane decomposition (8 binary + 4 ternary planes on CIFAR, MNIST control): independent stacking fails; conditional generation proposed.
 * **Theory section** (`docs/reports/理论_行吸收扩散.md`): construction/training/generation in linear-algebra language, 14 experimental propositions, and the error decomposition (training loss = conditional entropy + marginal fit error; generation error = training loss − joint conditional entropy).
 
 **Open**
@@ -316,6 +357,13 @@ K 到 256（8-bit）仍可生成、密度吻合——**MNIST 在 256 以内没�
 升到 0.78（K=256），类别熵从 0.439 跌到 0.055——**二值就已失效**。所以边界不在某个 K，而在数据：
 判据仍是行粒度条件熵（CE/lnK）。另注意 CIFAR 分类器置信度升到 1.000 但样本是噪声，置信度不能单独用。
 详见 `docs/reports/报告_K扫描.md`。
+
+**位平面分解 + 分平面生成 + 堆叠（2026-12-13）**：把 8-bit 灰度拆成二值/三值平面，各平面独立训练行吸收模型，
+生成后按位权堆叠。CIFAR 上堆叠结果是**椒盐噪声**（密度吻合，但每个平面的空间自相关塌缩：MSB 平面 0.811→0.132；
+平面间依赖只有 0.12 bit）；MNIST 对照上是**重影数字**（单平面生成成功，但 MNIST 的 4 个 MSB 平面有 2.76 bit 冗余，
+独立生成等于丢掉它）。结论：独立堆叠不成立，补救方向是**按位条件生成**（先生成 MSB，再条件生成低位平面）。
+预注册的 MSE 判据在 T4 上"数值通过"但视觉是噪声（最高三值平面向中间电平塌缩），已如实记录判据失效。
+详见 `docs/reports/报告_位平面.md`。
 
 **勘误（2026-12-13）**：此前 256 类采样器有 reshape bug（`(B,K,W)` 未 permute），导致
 "灰度 256 类噪声/过亮"的错误结论；修复并重跑后 MNIST 灰度 256 类可辨、CIFAR 为统计匹配噪声。
