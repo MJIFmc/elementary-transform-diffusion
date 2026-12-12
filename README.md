@@ -185,6 +185,43 @@ variance. The criterion is reported as failed rather than quietly re-tuned; post
 The fix this suggests is **conditional bit-plane generation** (generate the MSB plane first, then each
 lower plane conditioned on the higher ones) rather than independent generation followed by stacking.
 
+### 3.4 3-D grayscale tensors, conditional chains, and mature baselines
+
+The image as a **3-D binary tensor** $X\in\{0,1\}^{H\times W\times G}$ (one-hot over gray levels, or bit
+planes), with absorption ("multiply by zero") along different modes. 1.26 M 3-D UNet, 6 k steps:
+
+| Scheme | density gen/real | pair MSE ratio | class entropy | eff. rank gen/real | memo ratio |
+|---|---:|---:|---:|---:|---:|
+| MNIST 3D-slab (row slabs) | 0.125/0.132 | 0.86× | 0.881 | 10.0/7.7 | 0.64 |
+| MNIST 3D-fiber (per-pixel) | 0.138/0.132 | 0.97× | **0.981** | 8.6/7.7 | 0.70 |
+| MNIST 3D-level (per gray level) | 0.540/0.132 | 1.16× | 0.192 | 15.4/7.7 | 0.11 |
+| MNIST 3D-bits_slab (joint bit planes) | 0.114/0.131 | 0.69× | 0.747 | 11.1/7.7 | 0.55 |
+| CIFAR 3D-slab | 0.466/0.480 | 1.09× | 0.417 | 14.1/6.8 | 0.61 |
+| CIFAR 3D-fiber | 0.483/0.480 | 1.03× | **0.585** | 10.3/6.8 | 0.69 |
+| CIFAR 3D-level | 0.498/0.480 | 1.73× | 0.107 | 19.1/6.8 | 0.45 |
+| CIFAR 3D-bits_slab | 0.479/0.479 | 1.66× | 0.287 | 16.4/6.3 | 0.49 |
+| MNIST conditional bit chain | 0.117/0.132 | 0.84× | 0.874 | 9.5/7.7 | 0.69 |
+| CIFAR conditional bit chain | 0.486/0.480 | 0.23× | 0.108 | 8.3/6.8 | **1.40** |
+| MNIST DDPM (baseline) | 0.169/0.131 | 1.01× | 0.977 | 7.6/7.7 | 0.85 |
+| CIFAR DDPM (baseline) | 0.554/0.479 | 2.89× | 0.798 | 3.4/6.3 | 1.62 |
+| MNIST per-pixel mask, 2-D scalar | **0.033**/0.132 | 0.30× | 0.787 | 9.7/7.7 | 1.07 |
+| CIFAR per-pixel mask, 2-D scalar | **0.023**/0.480 | 0.17× | 0.482 | 19.3/6.8 | 1.46 |
+
+1. **The binary tensor representation fixes a density collapse.** With the same per-pixel masking, the 2-D
+   *scalar* encoding (level/15) collapses to density 0.023 / 0.033, while the 3-D one-hot encoding gives
+   0.483 / 0.138 (real 0.480 / 0.132): in the scalar encoding "empty canvas" and "gray level 0" are
+   indistinguishable in the content channel; one-hot separates them (all-zero fiber vs. a 1 at level 0).
+2. **Granularity beats direction**: per-pixel (fiber) > row (slab) > per-level. The per-level scheme fails
+   because per-pixel independent decisions cannot satisfy the global histogram constraint — the same
+   product-structure mechanism as Theorem 4.
+3. **The conditional chain removes the ghosting** on MNIST: fraction of non-zero pixels at intermediate
+   levels 0.986 (independent) → 0.867 (joint 3-D) → **0.729** (chain), real 0.608; plane agreement
+   0.835 → 0.891 → **0.925**, real 0.935. On CIFAR the same chain turns noise into *memorisation*: 200
+   samples hit only 14 training images, top-3 share 87 %, memorisation ratio 1.38.
+4. **Against mature schemes**: on MNIST, 3D-fiber (entropy 0.981, eff. rank 8.6, MSE 0.97×) matches DDPM
+   (0.977, 7.6, 1.01×). On CIFAR, DDPM at this budget is under-trained — blurry but semantically diverse
+   (entropy 0.798, eff. rank 3.4) — while row/fiber absorption gives sharp structureless samples.
+
 ### 3.3 Small-sample behaviour: collapse onto memorized images
 
 | Training set | Behaviour | Evidence |
@@ -206,6 +243,8 @@ lower plane conditioned on the higher ones) rather than independent generation f
 | ![K4 digits](docs/figures/summary_glyphK_digits10_K4.png) | ![K8 cjk](docs/figures/summary_glyphK_cjk100_complex_K8.png) |
 | ![K boundary](docs/figures/fig_k_boundary.png) | |
 | ![bit-plane stack](docs/figures/fig_bp_stack.png) | ![bit-plane MNIST](docs/figures/fig_bp_stack_mnist.png) |
+| ![3D fiber MNIST](docs/figures/summary_t3d_mnist_fiber.png) | ![chain MNIST](docs/figures/summary_ext_mnist_chain.png) |
+| 3-D one-hot tensor, per-pixel absorption (MNIST) | Conditional bit-plane chain (MNIST): ghosting removed |
 | CIFAR: independent bit planes stacked → noise | MNIST control: stacked planes → ghost digits |
 | K sweep: MNIST has no boundary up to 256; CIFAR fails from K=2 | |
 | K=4 digit glyphs | K=8 complex CJK glyphs |
@@ -262,6 +301,7 @@ expects the standard archives (see `src/mnist/data.py`, `src/mnist/data_cifar.py
 * Controlled glyph experiments: font-rendered binary text across class counts and stroke complexity.
 * K-level quantization (K=2/3/4/8) and the sharpness (CE/ln K) criterion; sampler bug fix and re-runs.
 * Bit-plane decomposition (8 binary + 4 ternary planes on CIFAR, MNIST control): independent stacking fails; conditional generation proposed.
+* 3-D grayscale tensors (4 absorption modes), conditional bit-plane chains, DDPM / per-pixel-mask baselines (unattended queue, 33 runs).
 * **Theory section** (`docs/reports/理论_行吸收扩散.md`): construction/training/generation in linear-algebra language, 14 experimental propositions, and the error decomposition (training loss = conditional entropy + marginal fit error; generation error = training loss − joint conditional entropy).
 
 **Open**
@@ -364,6 +404,14 @@ K 到 256（8-bit）仍可生成、密度吻合——**MNIST 在 256 以内没�
 独立生成等于丢掉它）。结论：独立堆叠不成立，补救方向是**按位条件生成**（先生成 MSB，再条件生成低位平面）。
 预注册的 MSE 判据在 T4 上"数值通过"但视觉是噪声（最高三值平面向中间电平塌缩），已如实记录判据失效。
 详见 `docs/reports/报告_位平面.md`。
+
+**三维灰度张量、条件链与成熟方案对照（2026-12-13，无人值守 33 项）**：把灰度图写成三维二值张量
+（one-hot 或位平面），沿不同模态"乘零"吸收（slab=空间行、fiber=灰度纤维、level=逐灰度层、bits_slab=联合位平面）。
+要点：(1) **one-hot 表示消除标量编码的密度塌缩**（逐像素掩码下 2D 标量密度 0.023/0.033 → 3D one-hot 0.483/0.138）；
+(2) 粒度比方向重要：逐像素 > 行 > 逐层（level 因全局直方图约束失败）；(3) **条件链基本消除重影**
+（MNIST 中间灰度占比 0.986→0.729，平面一致率 0.835→0.925，真实 0.935），但在 CIFAR 上把失败模式从噪声变成
+"记忆 14 张训练图"（top-3 占 87%、记忆比 1.38）；(4) 与 DDPM 同预算对照：MNIST 持平（3D-fiber 熵 0.981 vs 0.977），
+CIFAR 显著差（DDPM 模糊但语义多样）。详见 `docs/reports/报告_三维张量.md`。
 
 **勘误（2026-12-13）**：此前 256 类采样器有 reshape bug（`(B,K,W)` 未 permute），导致
 "灰度 256 类噪声/过亮"的错误结论；修复并重跑后 MNIST 灰度 256 类可辨、CIFAR 为统计匹配噪声。

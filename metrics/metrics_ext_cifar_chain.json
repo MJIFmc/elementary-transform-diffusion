@@ -1,0 +1,16 @@
+{
+  "name": "按位条件链（p7→p6→p5→p4，16 级）",
+  "gen_density": 0.485533744096756,
+  "real_density": 0.4795398414134979,
+  "pair_diff": 0.8239045402814902,
+  "real_pair_diff": 0.9223694661458334,
+  "pair_mse": 0.025754760950803757,
+  "real_pair_mse": 0.11319268494844437,
+  "class_entropy_norm": 0.10789376362206528,
+  "conf": 0.8292308449745178,
+  "eff_rank": 8.276116240024567,
+  "real_eff_rank": 6.820878022909165,
+  "memorization_ratio": 1.3973875045776367,
+  "scheme": "chain",
+  "data": "cifar"
+}

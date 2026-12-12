@@ -1,0 +1,17 @@
+{
+  "name": "DDPM（连续灰度基线）",
+  "gen_density": 0.16888388991355896,
+  "real_density": 0.1310824453830719,
+  "pair_diff": 0.8664860865829793,
+  "real_pair_diff": 0.2894081632653061,
+  "pair_mse": 0.1367739886045456,
+  "real_pair_mse": 0.13534045219421387,
+  "class_entropy_norm": 0.9773256149791937,
+  "conf": 0.9439780712127686,
+  "eff_rank": 7.597543971538544,
+  "real_eff_rank": 7.664158679246903,
+  "memorization_ratio": 0.8492815494537354,
+  "scheme": "gauss",
+  "data": "mnist",
+  "train_ce": 0.026146123863756657
+}

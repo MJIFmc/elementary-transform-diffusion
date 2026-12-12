@@ -1,0 +1,31 @@
+{
+  "mnist_real": {
+    "inter_frac": 0.6078841259902567,
+    "plane_agreement": 0.9354443027210885,
+    "density": 0.13756845238095236
+  },
+  "mnist_bp4_independent": {
+    "inter_frac": 0.9856808156471185,
+    "plane_agreement": 0.8347565901360544,
+    "density": 0.11701785714285713
+  },
+  "mnist_3d_bits_slab": {
+    "inter_frac": 0.867221872628725,
+    "plane_agreement": 0.8913084608843538,
+    "density": 0.1161547619047619
+  },
+  "mnist_chain": {
+    "inter_frac": 0.7286759808240759,
+    "plane_agreement": 0.9245142431972789,
+    "density": 0.11780527210884355
+  },
+  "cifar_chain_memory": {
+    "gen_nn_l1": 0.08873459044843912,
+    "val_nn_l1": 0.12269784202799201,
+    "memo_ratio": 1.3827509814144898,
+    "distinct_train_images_hit": 14,
+    "n_gen": 200,
+    "top3_share": 0.87,
+    "train_size": 10500
+  }
+}
